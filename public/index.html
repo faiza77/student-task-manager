@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student Task Manager - Login &amp; Register</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="auth-page">
+      <section class="auth-card" aria-labelledby="app-title">
+        <!-- App branding -->
+        <header class="auth-header">
+          <div class="brand-badge" aria-hidden="true">ST</div>
+          <h1 id="app-title">Student Task Manager</h1>
+          <p class="auth-subtitle">Organize your assignments and track your progress.</p>
+        </header>
+
+        <!-- Toggle buttons to switch between Login and Registration -->
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button
+            type="button"
+            id="show-login-btn"
+            class="auth-tab active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="login-form"
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            id="show-register-btn"
+            class="auth-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="register-form"
+          >
+            Register
+          </button>
+        </div>
+
+        <!-- Area for displaying success or error messages -->
+        <div
+          id="auth-message"
+          class="message-box hidden"
+          role="alert"
+          aria-live="polite"
+        ></div>
+
+        <!-- Login form -->
+        <form id="login-form" class="auth-form" aria-label="Login form">
+          <div class="form-group">
+            <label for="login-email">Email</label>
+            <input
+              type="email"
+              id="login-email"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input
+              type="password"
+              id="login-password"
+              name="password"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-full">
+            Login
+          </button>
+        </form>
+
+        <!-- Registration form (hidden by default) -->
+        <form
+          id="register-form"
+          class="auth-form hidden"
+          aria-label="Registration form"
+        >
+          <div class="form-group">
+            <label for="register-name">Full Name</label>
+            <input
+              type="text"
+              id="register-name"
+              name="name"
+              placeholder="Enter your full name"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="register-email">Email</label>
+            <input
+              type="email"
+              id="register-email"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="register-password">Password</label>
+            <input
+              type="password"
+              id="register-password"
+              name="password"
+              placeholder="Create a password (min. 8 characters)"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            />
+            <small class="form-hint">Must be at least 8 characters long.</small>
+          </div>
+
+          <button
+            type="submit"
+            id="register-submit-btn"
+            class="btn btn-primary btn-full"
+          >
+            Create Account
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <script src="auth.js"></script>
+  </body>
+</html>
