@@ -270,6 +270,128 @@ app.post('/api/logout', (req, res) => {
   });
 });
 
+// Create one or multiple tasks for the currently logged-in user
+app.post('/api/tasks', (req, res) => {
+  try {
+    // Check if the user is logged in
+    if (!req.session || !req.session.userId) {
+      return res.status(401).json({
+        message: 'Not logged in. Please log in to add a task.',
+      });
+    }
+
+    // Always get the task owner's ID from the session, never from req.body
+    const userId = req.session.userId;
+    const body = req.body;
+
+    // Make sure the request body is a JSON object
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({
+        message: 'Invalid request body. Send a single task object or a tasks array.',
+      });
+    }
+
+    // Reusable parameterized SQL statements (status defaults to 'Pending')
+    const insertStmt = db.prepare(
+      'INSERT INTO Tasks (user_id, title, description) VALUES (?, ?, ?)'
+    );
+    const selectStmt = db.prepare(
+      'SELECT id, user_id, title, description, status, created_at FROM Tasks WHERE id = ?'
+    );
+
+    // Helper function to validate and clean a single task object
+    function validateTask(task) {
+      if (!task || typeof task !== 'object' || Array.isArray(task)) {
+        return { error: 'Each task must be an object with a title.' };
+      }
+
+      if (typeof task.title !== 'string' || !task.title.trim()) {
+        return { error: 'Task title is required and cannot be empty.' };
+      }
+
+      if (
+        task.description !== undefined &&
+        task.description !== null &&
+        typeof task.description !== 'string'
+      ) {
+        return { error: 'Task description must be a string.' };
+      }
+
+      return {
+        cleanedTask: {
+          title: task.title.trim(),
+          description:
+            typeof task.description === 'string'
+              ? task.description.trim() || null
+              : null,
+        },
+      };
+    }
+
+    // Case 1: Multiple tasks ({ tasks: [...] })
+    if (body.tasks !== undefined) {
+      if (!Array.isArray(body.tasks) || body.tasks.length === 0) {
+        return res.status(400).json({
+          message: 'tasks must be a non-empty array.',
+        });
+      }
+
+      // Validate all tasks before inserting anything into the database
+      const cleanedTasks = [];
+      for (let i = 0; i < body.tasks.length; i++) {
+        const { cleanedTask, error } = validateTask(body.tasks[i]);
+        if (error) {
+          return res.status(400).json({
+            message: `Task ${i + 1}: ${error}`,
+          });
+        }
+        cleanedTasks.push(cleanedTask);
+      }
+
+      // Insert all tasks in a transaction so either all are saved or none are saved
+      const insertManyTasks = db.transaction((taskList) => {
+        const createdTasks = [];
+
+        for (const task of taskList) {
+          const result = insertStmt.run(userId, task.title, task.description);
+          const newTask = selectStmt.get(result.lastInsertRowid);
+          createdTasks.push(newTask);
+        }
+
+        return createdTasks;
+      });
+
+      const createdTasks = insertManyTasks(cleanedTasks);
+
+      return res.status(201).json({
+        message: `${createdTasks.length} ${createdTasks.length === 1 ? 'task' : 'tasks'} created successfully.`,
+        tasks: createdTasks,
+      });
+    }
+
+    // Case 2: Single task ({ title, description })
+    const { cleanedTask, error } = validateTask(body);
+    if (error) {
+      return res.status(400).json({
+        message: error,
+      });
+    }
+
+    const result = insertStmt.run(userId, cleanedTask.title, cleanedTask.description);
+    const newTask = selectStmt.get(result.lastInsertRowid);
+
+    return res.status(201).json({
+      message: 'Task created successfully.',
+      task: newTask,
+    });
+  } catch (err) {
+    console.error('Error creating task:', err);
+    return res.status(500).json({
+      message: 'Internal server error while creating task.',
+    });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
