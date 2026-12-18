@@ -392,6 +392,127 @@ app.post('/api/tasks', (req, res) => {
   }
 });
 
+// Get all tasks for the currently logged-in user (newest first)
+app.get('/api/tasks', (req, res) => {
+  try {
+    // Check if the user is logged in
+    if (!req.session || !req.session.userId) {
+      return res.status(401).json({
+        message: 'Not logged in. Please log in to view your tasks.',
+      });
+    }
+
+    // Always filter tasks using the logged-in user's ID from the session
+    const userId = req.session.userId;
+
+    // Fetch only this user's tasks, ordered newest first
+    const tasks = db
+      .prepare(
+        'SELECT id, user_id, title, description, status, created_at FROM Tasks WHERE user_id = ? ORDER BY created_at DESC, id DESC'
+      )
+      .all(userId);
+
+    // Returns a JSON array (empty array [] if the user has no tasks)
+    return res.status(200).json(tasks);
+  } catch (err) {
+    console.error('Error fetching tasks:', err);
+    return res.status(500).json({
+      message: 'Internal server error while fetching tasks.',
+    });
+  }
+});
+
+// Update one task belonging to the currently logged-in user
+app.put('/api/tasks/:id', (req, res) => {
+  try {
+    // Check if the user is logged in
+    if (!req.session || !req.session.userId) {
+      return res.status(401).json({
+        message: 'Not logged in. Please log in to update a task.',
+      });
+    }
+
+    const userId = req.session.userId;
+    const rawId = req.params.id;
+
+    // Validate that the task ID from the URL is a positive integer
+    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(Number(rawId)) || Number(rawId) <= 0) {
+      return res.status(400).json({
+        message: 'Task ID must be a valid positive integer.',
+      });
+    }
+
+    const taskId = Number(rawId);
+    const body = req.body;
+
+    // Make sure the request body is a JSON object
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({
+        message: 'Invalid request body. Please send a JSON object.',
+      });
+    }
+
+    const { title, description, status } = body;
+
+    // Validate that the title is a non-empty string
+    if (typeof title !== 'string' || !title.trim()) {
+      return res.status(400).json({
+        message: 'Task title is required and cannot be empty.',
+      });
+    }
+
+    // Validate that description is a string if it is provided
+    if (description !== undefined && description !== null && typeof description !== 'string') {
+      return res.status(400).json({
+        message: 'Task description must be a string.',
+      });
+    }
+
+    // Allow only the three valid task statuses
+    const allowedStatuses = ['Pending', 'In Progress', 'Completed'];
+    if (typeof status !== 'string' || !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Status must be one of: Pending, In Progress, Completed.',
+      });
+    }
+
+    const cleanedTitle = title.trim();
+    const cleanedDescription =
+      typeof description === 'string' ? description.trim() || null : null;
+
+    // Update the task only if both the task ID and logged-in user ID match
+    const result = db
+      .prepare(
+        'UPDATE Tasks SET title = ?, description = ?, status = ? WHERE id = ? AND user_id = ?'
+      )
+      .run(cleanedTitle, cleanedDescription, status, taskId, userId);
+
+    // If no row was updated, the task doesn't exist or belongs to another user
+    if (result.changes === 0) {
+      return res.status(404).json({
+        message: 'Task not found.',
+      });
+    }
+
+    // Fetch and return the updated task
+    const updatedTask = db
+      .prepare(
+        'SELECT id, user_id, title, description, status, created_at FROM Tasks WHERE id = ? AND user_id = ?'
+      )
+      .get(taskId, userId);
+
+    return res.status(200).json({
+      message: 'Task updated successfully.',
+      task: updatedTask,
+    });
+  } catch (err) {
+    console.error('Error updating task:', err);
+    return res.status(500).json({
+      message: 'Internal server error while updating task.',
+    });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
