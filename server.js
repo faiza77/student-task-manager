@@ -115,6 +115,74 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
+// Log in an existing user
+app.post('/api/login', async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+
+    // Ensure both email and password are provided as strings
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({
+        message: 'Email and password are required and must be strings.',
+      });
+    }
+
+    const cleanedEmail = email.trim().toLowerCase();
+
+    if (!cleanedEmail || !password) {
+      return res.status(400).json({
+        message: 'Email and password cannot be empty.',
+      });
+    }
+
+    // Look up the user by normalized email (better-sqlite3 is synchronous)
+    const user = db
+      .prepare('SELECT id, name, email, password_hash FROM Users WHERE email = ?')
+      .get(cleanedEmail);
+
+    if (!user) {
+      return res.status(401).json({
+        message: 'Invalid email or password.',
+      });
+    }
+
+    // Compare the plain-text password with the stored bcrypt hash
+    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: 'Invalid email or password.',
+      });
+    }
+
+    // Regenerate the session to prevent session fixation attacks before logging in
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error('Error regenerating session:', err);
+        return res.status(500).json({
+          message: 'Internal server error while creating session.',
+        });
+      }
+
+      req.session.userId = user.id;
+
+      return res.status(200).json({
+        message: 'Login successful.',
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+        },
+      });
+    });
+  } catch (err) {
+    console.error('Error logging in user:', err);
+    return res.status(500).json({
+      message: 'Internal server error while logging in.',
+    });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
